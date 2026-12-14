@@ -1,0 +1,103 @@
+name: Import approved InstaBuzz guide
+on:
+  push:
+    paths:
+      - '.github/workflows/import.yml'
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import and verify static files
+        shell: python
+        run: |
+          from pathlib import Path
+          from hashlib import sha256
+          from base64 import b64decode
+          from concurrent.futures import ThreadPoolExecutor
+          from subprocess import run
+
+          base = 'https://instabuzz-welcome.djlarson.chatgpt.site/'
+          files = {
+              "01-avatar-dark.svg": "27672d3f93744a917f54ce106f72b3e4ead7b81a9d7b20397d1d55f75078d831",
+              "03-wordmark-white-orange-dot.svg": "bdc241298349001849f5fd4fc24c6b2809db1a0dc26dfce5fe038fac1af6840e",
+              "InstaBuzz-V7.mp4": "543372ebe4515a3d1ac27887338def21d43dcfd7325ead5899f29abb36f40c72",
+              "InstaBuzz-Welcome.pdf": "07d254b9cd29116afefd2ac3cab5bfd82c353c3cef2b358eec213ea5d08aff5c",
+              "Inter_400Regular.ttf": "a414b48aa577ef2c62ebb135341ddeef33ee26a4f5dc9f787f93c1aab08ebb50",
+              "Inter_700Bold.ttf": "fbe825cbfc749317f57a1433d3905aa9d3f388732fd29b8e8a36f34845e3bc3e",
+              "OFL.txt": "5b9321a4298cfeb6b34354164a1c3afc3db114569984c502b9b35d988fd58c57",
+              "ad0.webp": "1d4ba8311c36203af357d473131b06bae26db45bde2b5fc9c4877e421639664e",
+              "ad1.jpg": "46857bcbc39de7285f5f49ad4074d617035e4ba2b1c8d5c976ebfaf875f8e966",
+              "ad2.jpg": "6350cabad8d1ed51d18c2036429beec5644e405e47ed274ad2833f3f9553df33",
+              "ad3.jpg": "b84228988703cdef28b38759df6bd913278041dc9ba73e681e04edc29410e88d",
+              "ad4.webp": "567266ff79b3ccf132658ff21bbca2ae2a854edc0667c9e87f8197bc35c5e5d1",
+              "ad5.jpg": "bace16c9ab5eead1057ed3cc309414b535a72d81c03db66b544327d2eb25d330",
+              "dark.png": "d31b4dee84f831689591f52caa4693a902fb7e2cb7486a17f603cdf57e1d505d",
+              "guide.css": "f6cfbc5239ec8b1ac00ba2055d32d5ec8bc384eba0af20fa8626f89c07b6cdb8",
+              "guide.js": "1f1997290f02afddd8c32d6c94635223381a627d8acfb749a443a7f5fb50d1d7",
+              "index.html": "0c52676d83869afee57a2e5eadf077b725059e11c5640f718427b9aed1f5bad8",
+              "inter.txt": "5b9321a4298cfeb6b34354164a1c3afc3db114569984c502b9b35d988fd58c57",
+              "inter.woff2": "7607354f1c7c3affaa83d5efbc70b35528d5f4a9d2976f5537c21a5ffc9caa90",
+              "logo.png": "abb8634dc19c28105cbfc3b656d610f2243352c01e90a8424da85aa6d32b9c35",
+              "mail.svg": "0a8a6d61d37db032770ad931934eba99d01a89ca0d8e381a04fde0d92b1ca70f",
+              "montserrat.txt": "8b7141c03fa4f8d44e6345d5d4931709290f0f67875e452e95ac1fd3a027802e",
+              "montserrat.woff2": "06b16db7a969135d48d38c49183be7fb88d4452e2a3011957c7851941f4e4879",
+              "poster.jpg": "043f3eba7dfa2c8b7fe279b549994c3f535a664d1b592a95d5230273dde522ff",
+              "s17.jpg": "548a761140d87a835556ee36f3e8bc580521892e89c426f448528953cdf945bf",
+              "s25.jpg": "15039f9a1314a167247e1454ecb55a8b2d8f74e922f0b50ef71370cd265c1323",
+              "s31.jpg": "28b192ca08661d09f09e8b620f992dfc2c1e69f54baa4b5ab79f484b20a6aae8",
+              "s38.jpg": "d49348c57e982a86e068eb46087d71ff43f48bbb7d7f6a5001d253a265132955",
+              "s45.jpg": "dcbb0a11c489de95f8a3dfb53e694f9fa906d5a045385f203195587e0b595037",
+              "voice.vtt": "f0c9404b137dffdeb004af4c2b53fd6c139d2479061460c9ba39bc368892abd7",
+              "wave.svg": "16518ca28e4cbfb6e3e3cda459e0d977cde4433a837afb8166ebc510932f3edd",
+          }
+
+          def fetch(name):
+              data = run(['curl', '-fsSL', '--retry', '3', '--max-time', '90', base+name], capture_output=True, check=True).stdout
+              if sha256(data).hexdigest() != files[name]:
+                  raise ValueError('Source mismatch for '+name)
+              Path(name).write_bytes(data)
+              print('Verified',name)
+
+          with ThreadPoolExecutor(4) as pool:
+              list(pool.map(fetch,files))
+
+          # Replace only the PDF links, printed QR content stream and PDF offsets.
+          # Reuse the embedded images, fonts and approved V7 video unchanged.
+          pdf = Path('InstaBuzz-Welcome.pdf')
+          old = pdf.read_bytes()
+          new = b''.join([
+              old[0:615977],
+              b64decode("bWVkaWEuZ2l0aHViLmlvL3dlbGNvbQ=="),
+              old[616006:681944],
+              b64decode("bWVkaWEuZ2l0aHViLmlvL3dlbGNvbQ=="),
+              old[681973:729744],
+              b64decode("bWVkaWEuZ2l0aHViLmlvL3dlbGNvbQ=="),
+              old[729773:765630],
+              b64decode("bWVkaWEuZ2l0aHViLmlvL3dlbGNvbQ=="),
+              old[765659:800154],
+              b64decode("bWVkaWEuZ2l0aHViLmlvL3dlbGNvbQ=="),
+              old[800183:828091],
+              b64decode("bWVkaWEuZ2l0aHViLmlvL3dlbGNvbQ=="),
+              old[828120:869587],
+              b64decode("MTcxMiswMCcwMCcpL0NyZWF0b3IoYW5vbnltb3VzKS9LZXl3b3JkcygpL01vZERhdGUoRDoyMDI2MTIxNDIzMTcxMg=="),
+              old[869654:869937],
+              b64decode("NTQwPj4Kc3RyZWFtCkdhdG4qPkJfI0QmQkVdLC5KMV1gV3BWQiM7T1RwNGpXNG5OSjs5LHQ6PkBtUkNOJTpGOlg/LG9STlpaKEE3blpjM2QwTj9yXGFPZjF0J05JKT5MTG1zNiYhKzRaUVQpVDM1YHIzYVg/VUZBVi1SZUNqWGtTJ1tPKVBXJFdAK2k3YTVmYGVkcVM4QWFTOkBPUkgzNDgpJW5ycWFyUkMtV3AybkZocSlWK1ZdPyVlLVsqXkFFSVkoLDg2a11kXSY+O1RwJVlbTUZcXEVyP3BrTSlsQGJMIkkjOmYiUiwrKGgvTV4+TT5OYm9aIUNDXVJZZnE2ZE5eV3EvNkxHK1RbUSVeTSk+S0MiWjVHayhedWdOMyYyZm8lTXRxclVTI3E9RjNVQi00MkdRW2pVMSUnPVFZLGEvckskY1ApTW9Zb0s/W1ZGMCo1cnBqSCpoMmdcLkE5VlxSbUcuQFlMPW89SzlYam8+LV0jNXBzQ2JOSEc3KVw8NTYsQV5hZV5eVG5KNWY/dTgqKGB0VV4uSiVqVjFtPz0jaHJtPnJFUVwyY107KidjTyJjb1A5XkkzYG5RXEovI09XVCpsX11iMy0oczFbRDJgbkVQbUluNklwWUJWbWc4ZTgib0I6TS5cYGwxNURxQWNJXUJaVExobnBQRSRpJGMuZ05UIWJJQlYxJmg2LVhtKHFXa1k9KUMvclRTWFJuSiQ2a0BYIkpScmMpIy82JFsma2o8T1thYUshUEFmW2koSTUoMSJPUld0IyFvSE0oPkU5KSFOU3AxRiRubyNEUG5VRnU6bk0yYEJZKiRGKyFTOl9wLSo9JGRDR0tIWj9rSXE9TCk0LExhRWEkXFI/MEsuN1lvIk1aIi8oI1o4YCJmKi9fREorNCFZNC1jV3NqYDFyZC81LzUqYFsoYDBkRTtIcz9LLFxfSEJJUC9NS19kYkpqJi5ORS1yTGRSQlNDV1hiMT1dOj9mRShHLDMxVidyKVt0S3BvLi8/dUZYaWVMcWVqLSVXOD11Sz04Z1plSFpPSVRZOGEkbiVeSDFba09ARCowOl47YzUuJCkvb1woPDxxVTwrNVc5bUApZjtuXXQoYjlSRTYsZSNSPz5WYSorQldCaj5SalFaP2BXVDFITV1NK0RrU0JcU19uZjplOGklM1NnSCNtI2oyJDclMlxpUW4oW1pnRmdwVzBsPzBgJ2YmLmtsJFNdInJcLEdUJGg1VGs4NShpKC5NZixIXSVKPTQ8Q3FyZUM1cVhfNW47UzxsJWYpPidOKDVRLF1mKWJOZmtAJyReUCgzV2lROV5AbilgcDE1TjAjaG5UU0tMKl4+UzBgczsjIlIpJVZZLlU2RSdtLCF1czZOO0spMj9AYVMxKy0tRS1cLFpKQGtxYDwrLyEmM0tELzZzPk1pXC0yVFoyazUtYltHNWk5QUlAMiRUOV8vZ1E6NEdOKDstdVg2RzlYOT08YC5NM2RCXUV0JCp1NTMzMElxRykiUkA+JThDPCRKPUdpKXMtRyNrajJiOjAxJV5tM01YSiFgUl5rWyxEZFM4Yms5V1VfXChuLWc9RkNXYFIpXzJRKUJRX0NYU09IV3UxL1RxUllwWG5nPW0vWl8oNCJIckhlbkYoKD1dKDwuRkFjRFxnUFNuSHNNdFdwcHJmPWVuJDY8IkJhKDtpXjshKEQnWFQ7WWQuIkk1ajlvSjdlLyQ5KE82YEJfJU5Ib1BqaUYhOFUtTihNZk5vTjhgWFIhWG9MPWxQPWgoZDc2LWc/TWdSMW42SnFBdDYsKU9KNkpuUCchVC1nY3E3W1psamIqOVBNKTxUcm05RzxlIkw9bi8nZTtyWT8ndCRgNkJBUGtkIk1gKz8iZVFjPyJFaS5EL242TGRPSkYjSjVvT1QhIjNZaTdxJS1BUT9DcCNWWUNIdVhkLSk/MCFadCE3Sj5gSWFCaG0pajk2VmNVN3FjMStiN0V0YUNlcjsvJkIpdWIlRlJMJ2shYSRxKC1QTGdLaTxnPGtEVTcmRiUzV1JcJmhiIStGWlstUUxAViFcQjlIWkRSJ3RAQiMsOEw6cmNEM0pCcVNMIyIsbVdqdSlaTCIzPS9YNnNqMllkIUs1OjExO2A6PWM2bV8vYCw2ZTpcc1xfSktiYCgpQFByWElBUjZqZzdVcTIlcilMJE5MMzVQZVpLJywyazE9JF9yPio3UDpjSCE2QVdOTCRJR1pxYzxXczA3ZUBGL2VoXkRBVykzaEM5UVNBMS1QP2xNOTsiJjNMKUpYP2ZWTy0wJDRpVCgvPl9LLz1JWiNoZU4jYSkhPGBpWSQrWTJnXVdxYCchL1ldNkMsQ3MtRit0ImRGYT9ZOXIncEtJTTZdOl9SajQpPV1oJ3RZY3NSWEArQyxTPVRWX21KOyREcFo+XmtXP0M7KV9fTkEtMVgyTileWFFiV2Q3Km5aNGtsaj1IY2lmblUwLGlSQkdnWG4jbGJbP05YKGZRVFxQQ2lbLzhBQCI4SVMqUU1lWjJsKEFcRFc+WVgqbGE4Ni1pPyQsXmpjVSVrRUlNR3U3JEV1NUk6dTpBOiE2QVgxUzZCdD9aazdBPiEiM2suNWVKZV9BKUlKKls4X2xUP2JrMWg3NXElanBFT3M4aGFTVD8hXEVuREFJMD5IJzhSR0ddYiJqJVE4byF0byc1YjpMUC9cJy4qUj9cJ0lDVUA4dFswZVghNV8vOzJqbzQzYi5iXWlJb0hHT2wraD9aPW82NEtMYmhoOHVJJVA9VVVSRHImbUBJPyEoODtZZk5hRS85RUE2NzpjVW9LcihVR01jKW10Ym45SFkhL3A3YmkmU0A0QUhaJU9cNzxLQmRPKj0xXSFZQzxOKlFgUEZpZltcMjZBMklgYDwuWV9HdW87R1NGUTVaKSxVM148RUo8ZTF1USheXVtNbkZDLUNhIT5MUDpnZ3VwPEY1WEpFVDEndVxjX0BgZ3ItNEA5bkFJJFxvWXAoPmVFTStVIS9pMXJhcUNYIiJCX1FcVCxGNjlJY1NQLTRwSnU9VGRPZGcsOzxtWDlBbEpJSjFkOSlxNzg4MCQqYFcqLl9nc2IjY2IyLWNVKF83I2pBIkRgcG0zbWViYk9TX2w/NGtLTiRSKGFKYG9TU1suZSImM2xyXDdEOFNhbS5BaHIhIitKaylobSVQJ2ZFXFstKnM0Q25kTiJmOCFqR0djSV9gXGVdTiFPbzIwVkVOI3NbcG5XaChsOCduNDQyVVdLJyc1b1MrSDg9UzlsbTlHNkhndDZQMCopY1EmOj43KTwnS1g/bSw3LHVyU1dZXSFGOUJCR0wtOiJHL1MqJElYIWZDZ3AlR04xSlhRRFNVVG44U28oOTU2QmEyODxlQz5yP00tdDlyV1FOTyYpZA=="),
+              old[872842:881455],
+              b64decode("MTcxMykvTW9kRGF0ZShEOjIwMjYxMjE0MjMxNzE="),
+              old[881484:13945127],
+              b64decode("NTUgMDAwMDAgbiAKMDAwMDYxNjQyMSAwMDAwMCBuIAowMDAwNjE3NjY2IDAwMDAwIG4gCjAwMDA2MTg1NjMgMDAwMDAgbiAKMDAwMDYxODY5OCAwMDAwMCBuIAowMDAwNjE4ODA2IDAwMDAwIG4gCjAwMDA2MTg5MTQgMDAwMDAgbiAKMDAwMDYxOTAyMiAwMDAwMCBuIAowMDAwNjE5MTMwIDAwMDAwIG4gCjAwMDA2MTk3NTIgMDAwMDAgbiAKMDAwMDYxOTk5NCAwMDAwMCBuIAowMDAwNjIwNjE3IDAwMDAwIG4gCjAwMDA2MjA4NjEgMDAwMDAgbiAKMDAwMDYyMTQ4MSAwMDAwMCBuIAowMDAwNjIxNzIyIDAwMDAwIG4gCjAwMDA2MjIwMjYgMDAwMDAgbiAKMDAwMDYyMjc3NyAwMDAwMCBuIAowMDAwNjIzMjkxIDAwMDAwIG4gCjAwMDA2MjM2MTUgMDAwMDAgbiAKMDAwMDYyNDkwMyAwMDAwMCBuIAowMDAwNjI1OTAyIDAwMDAwIG4gCjAwMDA2MjYyMDkgMDAwMDAgbiAKMDAwMDYyNzU0NyAwMDAwMCBuIAowMDAwNjI4NjE2IDAwMDAwIG4gCjAwMDA2Mjg5MTkgMDAwMDAgbiAKMDAwMDYzMTQ1NiAwMDAwMCBuIAowMDAwNjMzNzg1IDAwMDAwIG4gCjAwMDA2MzQxMDcgMDAwMDAgbiAKMDAwMDYzNDI0NSAwMDAwMCBuIAowMDAwNjM0MzcyIDAwMDAwIG4gCjAwMDA2MzUwMDggMDAwMDAgbiAKMDAwMDYzNjA5MSAwMDAwMCBuIAowMDAwNjM2OTQwIDAwMDAwIG4gCjAwMDA2MzgxMzMgMDAwMDAgbiAKMDAwMDYzODIyNCAwMDAwMCBuIAowMDAwNjM4NTQ0IDAwMDAwIG4gCjAwMDA2Mzg4NjkgMDAwMDAgbiAKMDAwMDYzOTgxMyAwMDAwMCBuIAowMDAwNjQwNTQ0IDAwMDAwIG4gCjAwMDA2NDA4NjkgMDAwMDAgbiAKMDAwMDY0MTg5NSAwMDAwMCBuIAowMDAwNjQyNDg0IDAwMDAwIG4gCjAwMDA2NDI4MTkgMDAwMDAgbiAKMDAwMDY0MzEzMyAwMDAwMCBuIAowMDAwNjQzNDUxIDAwMDAwIG4gCjAwMDA2NDM3NTQgMDAwMDAgbiAKMDAwMDY0NDQzMSAwMDAwMCBuIAowMDAwNjgxODU4IDAwMDAwIG4gCjAwMDA2ODIwMjQgMDAwMDAgbiAKMDAwMDcyOTY1MSAwMDAwMCBuIAowMDAwNzI5ODE3IDAwMDAwIG4gCjAwMDA3NjU1MzAgMDAwMDAgbiAKMDAwMDc2NTY5NiAwMDAwMCBuIAowMDAwODAwMDQ3IDAwMDAwIG4gCjAwMDA4MDAyMTMgMDAwMDAgbiAKMDAwMDgyNzk3NyAwMDAwMCBuIAowMDAwODI4MTQzIDAwMDAwIG4gCjAwMDA4Mjg4MTMgMDAwMDAgbiAKMDAwMDgzMDk4OCAwMDAwMCBuIAowMDAwODMyOTYwIDAwMDAwIG4gCjAwMDA4MzMzMDggMDAwMDAgbiAKMDAwMDgzMzY0MyAwMDAwMCBuIAowMDAwODMzOTgyIDAwMDAwIG4gCjAwMDA4MzQzMjIgMDAwMDAgbiAKMDAwMDgzNDY3MyAwMDAwMCBuIAowMDAwODM1NzQ3IDAwMDAwIG4gCjAwMDA4MzY1ODUgMDAwMDAgbiAKMDAwMDgzNjcyMyAwMDAwMCBuIAowMDAwODM2ODUwIDAwMDAwIG4gCjAwMDA4Mzc1MzQgMDAwMDAgbiAKMDAwMDgzODI4OCAwMDAwMCBuIAowMDAwODQ2NzQzIDAwMDAwIG4gCjAwMDA4NDY5ODUgMDAwMDAgbiAKMDAwMDg0ODI3NSAwMDAwMCBuIAowMDAwODQ5MDI4IDAwMDAwIG4gCjAwMDA4NTc4MjIgMDAwMDAgbiAKMDAwMDg1ODAzNSAwMDAwMCBuIAowMDAwODU4NjUxIDAwMDAwIG4gCjAwMDA4NTk0MDAgMDAwMDAgbiAKMDAwMDg2NzY2MyAwMDAwMCBuIAowMDAwODY3OTAxIDAwMDAwIG4gCjAwMDA4NjkyMDQgMDAwMDAgbiAKMDAwMDg2OTQ4NCAwMDAwMCBuIAowMDAwODY5NzU4IDAwMDAwIG4gCjAwMDA4Njk4NDAgMDAwMDAgbiAKMDAwMDg3MjQ2NyAwMDAwMCBuIAowMDAwODc0MzkzIDAwMDAwIG4gCjAwMDA4NzU3NTYgMDAwMDAgbiAKMDAwMDg3ODEyMiAwMDAwMCBuIAowMDAwODgwMDU2IDAwMDAwIG4gCjAwMDA4ODAyNzkgMDAwMDAgbiAKMDAwMDg4MDM1MSAwMDAwMCBuIAowMDAwODgwNDUzIDAwMDAwIG4gCjAwMDA4ODA1NzQgMDAwMDAgbiAKMDAwMDg4MDY5NiAwMDAwMCBuIAowMDAwODgwODE4IDAwMDAwIG4gCjAwMDA4ODA5MzMgMDAwMDAgbiAKCnRyYWlsZXIKPDwvU2l6ZSAxMDgvSW5mbyA5MyAwIFIvUm9vdCA5MiAwIFIvSURbPDMzMUQxRTEyQ0QwQkE3NUYyOUVFNDQwREM1QTIyMDUwPjwzQTlDQjZDRDVDOEVENUFBMDYxMDc0RjcxNzc4RDZFMj5dPj4Kc3RhcnR4cmVmCjEzOTQ0NDkyCiUlRU9GCg==")
+          ])
+          assert sha256(new).hexdigest() == 'd6f1047578ce708fd5ab2c4ab2fb2c357cd1709be9f394771202166668e5d85e'
+          pdf.write_bytes(new)
+          Path('.nojekyll').touch()
+      - name: Commit the verified guide
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- .nojekyll *.html *.jpg *.webp *.woff2 *.ttf *.css *.js *.mp4 *.pdf *.png *.svg *.txt *.vtt
+          git commit -m "Publish InstaBuzz welcome guide with GitHub Pages QR and V7"
+          git push
